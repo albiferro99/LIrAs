@@ -83,8 +83,7 @@ The benchmark wrapper replaces the contents of
 published results before rerunning it. On macOS it uses `caffeinate` when
 available; on other systems it runs Python directly. Historical log files and
 saved notebook output may retain paths from the original execution, but those
-paths are not used to locate input files. `src-gen/BackUp.xml` contains legacy
-code and is not referenced by the current generator or benchmark scripts.
+paths are not used to locate input files.
 
 ## User Study
 
