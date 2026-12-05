@@ -1,6 +1,7 @@
-prova
+Test
+
 agents:
-	humans: Employee1
+	humans: Employee1, Employee2
 	robots: Robot1
 locations: coffee_room, office001
 resources: coffee
@@ -12,6 +13,7 @@ Robot1:
 	4: deposit coffee
 
 Employee1:
-	1: 
+	1:
 
-
+Employee2:
+	100:
