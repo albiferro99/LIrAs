@@ -1,5 +1,7 @@
 from pathlib import Path
 import subprocess
+import os
+import shutil
 import re
 import csv
 import statistics
@@ -10,18 +12,14 @@ import time
 # CONFIGURATION
 # ============================================================
 
-BASE_DIR = Path(
-    "/Users/alberto_tagliaferro/Library/CloudStorage/"
-    "OneDrive-PolitecnicodiMilano/Desktop/"
-    "LIRAs_Generation/runtime-EclipseApplication"
-)
+BASE_DIR = Path(__file__).resolve().parent
 
 CLI = BASE_DIR / "liras-cli.sh"
 
-VERIFYTA = Path(
-    "/Applications/UPPAAL-5.0.0.app/"
-    "Contents/Resources/uppaal/bin/verifyta"
-)
+# Set VERIFYTA to an executable path, or make verifyta available on PATH.
+VERIFYTA_SETTING = os.path.expanduser(os.environ.get("VERIFYTA", "verifyta"))
+VERIFYTA_EXECUTABLE = shutil.which(VERIFYTA_SETTING)
+VERIFYTA = Path(VERIFYTA_EXECUTABLE) if VERIFYTA_EXECUTABLE else None
 
 BENCHMARK_DIR = BASE_DIR / "scalability_benchmark"
 INPUT_DIR = BENCHMARK_DIR / "liras"
@@ -762,9 +760,10 @@ def main():
             f"LIrAs CLI not found: {CLI}"
         )
 
-    if not VERIFYTA.exists():
+    if VERIFYTA is None:
         raise RuntimeError(
-            f"verifyta not found: {VERIFYTA}"
+            f"verifyta executable not found: {VERIFYTA_SETTING}. "
+            "Set VERIFYTA to its path or add verifyta to PATH."
         )
 
     generation_raw = []

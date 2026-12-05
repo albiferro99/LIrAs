@@ -1,7 +1,6 @@
 package it.polimi.generator
 
 import it.polimi.lIRAs.Model
-import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Paths
 import java.util.List
@@ -18,7 +17,7 @@ class LIRAsGenerator extends AbstractGenerator{
         resource.allContents.filter(Model).forEach[model |
             
             // Generate the <PatternName>.xml starting from the Template Pre-Gen.xml
-            val xml = generateXML()
+            val xml = generateXML(fsa)
             val filePath = String.format("%s.xml", model.pattern.name.toString())
             fsa.generateFile(filePath, xml)
             
@@ -70,22 +69,32 @@ class LIRAsGenerator extends AbstractGenerator{
     }
 
 	// Generate the .xml file calling the function that read the template as starting point 
-    def String generateXML () {
+    def String generateXML (IFileSystemAccess2 fsa) {
         '''
-    «readTemplate()»
+    «readTemplate(fsa)»
         '''
     }
 
-    // Read the basic template file
-    def String readTemplate () {
-        try{
-            val filePath = "/Users/alberto_tagliaferro/Library/CloudStorage/OneDrive-PolitecnicodiMilano/Desktop/LIRAs_Generation/runtime-EclipseApplication/src-gen/Pre_Gen.xml"
-            val lines = Files.readAllLines(Paths.get(filePath))
-            return lines.join("\n")
-        }catch(IOException e) {
-            e.printStackTrace
-            return "Error reading file"
+    // Read templates from the configured directory, or from the project's
+    // output folder through Xtext (normally src-gen when running in Eclipse).
+    def String readTemplateFile(String fileName, IFileSystemAccess2 fsa) {
+        val templateDir = System.getProperty("liras.templatesDir")
+            ?: System.getenv("LIRAS_TEMPLATES_DIR")
+        try {
+            if (!templateDir.nullOrEmpty) {
+                return Files.readAllLines(Paths.get(templateDir).resolve(fileName)).join("\n")
+            }
+            // Match readAllLines(...).join("\n") to preserve generated content.
+            val content = fsa.readTextFile(fileName).toString.replace("\r\n", "\n").replace("\r", "\n")
+            return if (content.endsWith("\n")) content.substring(0, content.length - 1) else content
+        } catch (Exception e) {
+            throw new IllegalStateException("Cannot read template " + fileName +
+                ". Place templates in the project's src-gen folder or set LIRAS_TEMPLATES_DIR.", e)
         }
+    }
+
+    def String readTemplate(IFileSystemAccess2 fsa) {
+        readTemplateFile("Pre_Gen.xml", fsa)
     }
 
     // Define the function that read the xml and substitute a string with another one
@@ -361,7 +370,7 @@ double resources_Y[«resources.size»] = {«resources.map[name + "[1]"].join(", 
 	            if (!config.variables.nullOrEmpty) varBuilder.append(config.variables).append("\n")
 	
 	            // Append the XML Template content
-	            templateBuilder.append(readActionTemplate(config.templateFileName)).append("\n")
+	            templateBuilder.append(readActionTemplate(config.templateFileName, fsa)).append("\n")
 	
 	            // Append Mission Definitions
 	            val defs = (1..agentCount).map[String.format(config.missionDefFormat, it, it)].join("\n")
@@ -381,18 +390,9 @@ double resources_Y[«resources.size»] = {«resources.map[name + "[1]"].join(", 
 	    replace(filePath, "// **actions_mission_declarations**", missDecBuilder.toString, fsa)
 	}
 	// 4. Centralized function to read the XML action templates
-	def String readActionTemplate(String fileName) {
-	    val basePath = "/Users/alberto_tagliaferro/Library/CloudStorage/OneDrive-PolitecnicodiMilano/Desktop/LIRAs_Generation/runtime-EclipseApplication/src-gen/"
-	    val fullPath = basePath + fileName
-	    
-	    try {
-	        return Files.readAllLines(Paths.get(fullPath)).join("\n")
-	    } catch (Exception e) {
-	        e.printStackTrace
-	        return ""
-	    }
+	def String readActionTemplate(String fileName, IFileSystemAccess2 fsa) {
+	    readTemplateFile(fileName, fsa)
 	}
-	
 	
 	// Definition for the Orchestrators (Pattern and Sequence)
 	def String pattDef(Model model) {

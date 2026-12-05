@@ -13,7 +13,6 @@ import it.polimi.lIRAs.Pattern;
 import it.polimi.lIRAs.Robot;
 import it.polimi.lIRAs.Sequence;
 import it.polimi.lIRAs.SubSequence;
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -103,7 +102,7 @@ public class LIRAsGenerator extends AbstractGenerator {
   public void doGenerate(final Resource resource, final IFileSystemAccess2 fsa, final IGeneratorContext context) {
     final long start = System.nanoTime();
     final Procedure1<Model> _function = (Model model) -> {
-      final String xml = this.generateXML();
+      final String xml = this.generateXML(fsa);
       final String filePath = String.format("%s.xml", model.getPattern().getName().toString());
       fsa.generateFile(filePath, xml);
       this.replace(filePath, "// **sub-sequences**", this.ssChan(model), fsa);
@@ -132,28 +131,54 @@ public class LIRAsGenerator extends AbstractGenerator {
     InputOutput.<String>println(_builder.toString());
   }
 
-  public String generateXML() {
+  public String generateXML(final IFileSystemAccess2 fsa) {
     StringConcatenation _builder = new StringConcatenation();
-    String _readTemplate = this.readTemplate();
+    String _readTemplate = this.readTemplate(fsa);
     _builder.append(_readTemplate);
     _builder.newLineIfNotEmpty();
     return _builder.toString();
   }
 
-  public String readTemplate() {
+  public String readTemplateFile(final String fileName, final IFileSystemAccess2 fsa) {
+    String _elvis = null;
+    String _property = System.getProperty("liras.templatesDir");
+    if (_property != null) {
+      _elvis = _property;
+    } else {
+      String _env = System.getenv("LIRAS_TEMPLATES_DIR");
+      _elvis = _env;
+    }
+    final String templateDir = _elvis;
     try {
-      final String filePath = "/Users/alberto_tagliaferro/Library/CloudStorage/OneDrive-PolitecnicodiMilano/Desktop/LIRAs_Generation/runtime-EclipseApplication/src-gen/Pre_Gen.xml";
-      final List<String> lines = Files.readAllLines(Paths.get(filePath));
-      return IterableExtensions.join(lines, "\n");
+      boolean _isNullOrEmpty = StringExtensions.isNullOrEmpty(templateDir);
+      boolean _not = (!_isNullOrEmpty);
+      if (_not) {
+        return IterableExtensions.join(Files.readAllLines(Paths.get(templateDir).resolve(fileName)), "\n");
+      }
+      final String content = fsa.readTextFile(fileName).toString().replace("\r\n", "\n").replace("\r", "\n");
+      String _xifexpression = null;
+      boolean _endsWith = content.endsWith("\n");
+      if (_endsWith) {
+        int _length = content.length();
+        int _minus = (_length - 1);
+        _xifexpression = content.substring(0, _minus);
+      } else {
+        _xifexpression = content;
+      }
+      return _xifexpression;
     } catch (final Throwable _t) {
-      if (_t instanceof IOException) {
-        final IOException e = (IOException)_t;
-        e.printStackTrace();
-        return "Error reading file";
+      if (_t instanceof Exception) {
+        final Exception e = (Exception)_t;
+        throw new IllegalStateException((("Cannot read template " + fileName) + 
+          ". Place templates in the project\'s src-gen folder or set LIRAS_TEMPLATES_DIR."), e);
       } else {
         throw Exceptions.sneakyThrow(_t);
       }
     }
+  }
+
+  public String readTemplate(final IFileSystemAccess2 fsa) {
+    return this.readTemplateFile("Pre_Gen.xml", fsa);
   }
 
   public void replace(final String inputFileName, final String targetString, final String newString, final IFileSystemAccess2 fsa) {
@@ -516,7 +541,7 @@ public class LIRAsGenerator extends AbstractGenerator {
           if (_not_1) {
             varBuilder.append(config.variables).append("\n");
           }
-          templateBuilder.append(this.readActionTemplate(config.templateFileName)).append("\n");
+          templateBuilder.append(this.readActionTemplate(config.templateFileName, fsa)).append("\n");
           final Function1<Integer, String> _function = (Integer it) -> {
             return String.format(config.missionDefFormat, it, it);
           };
@@ -537,20 +562,8 @@ public class LIRAsGenerator extends AbstractGenerator {
     this.replace(filePath, "// **actions_mission_declarations**", missDecBuilder.toString(), fsa);
   }
 
-  public String readActionTemplate(final String fileName) {
-    final String basePath = "/Users/alberto_tagliaferro/Library/CloudStorage/OneDrive-PolitecnicodiMilano/Desktop/LIRAs_Generation/runtime-EclipseApplication/src-gen/";
-    final String fullPath = (basePath + fileName);
-    try {
-      return IterableExtensions.join(Files.readAllLines(Paths.get(fullPath)), "\n");
-    } catch (final Throwable _t) {
-      if (_t instanceof Exception) {
-        final Exception e = (Exception)_t;
-        e.printStackTrace();
-        return "";
-      } else {
-        throw Exceptions.sneakyThrow(_t);
-      }
-    }
+  public String readActionTemplate(final String fileName, final IFileSystemAccess2 fsa) {
+    return this.readTemplateFile(fileName, fsa);
   }
 
   public String pattDef(final Model model) {
